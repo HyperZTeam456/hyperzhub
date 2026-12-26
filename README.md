@@ -1,5 +1,6 @@
-# HyperZHub
+# HyperZHub/HyperZOS X
 #### **HyperZHub** is a hub that brings together some of our **HyperZTeam Products** in one sleek, unified interface.
+#### **HyperZOS X** is a OS-like desktop interface that has a Linux Subsystem, Firefox, and more!
 ##### **ANYTHING NOT MADE BY HYPERZTEAM ON HYPERZHUB IS NOT AFFILIATED OR ASSOCIATED WITH ANY COMPANIES ALL RIGHTS BELONG TO THEM**
 ---
 ## Also read LICSENSE and Don't report these bugs
@@ -13,13 +14,22 @@ HyperZHub is a single-page web app that hosts tools side by side under one roof:
 
 - **HyperZChat/Mail** — a chat application powered by [hyperzteam456](https://hyperzteam456.github.io/hyperzchat)
 - **HyperZWeb** — a web browsing tool powered by [hyperzteam555](https://hyperzteam555.github.io/hyperzweb)
-- **HyperZOS** — a HTML based OS simulator powered by [hyperzteam555](https://hyperzteam555.github.io/hyperzos)
 - **HyperZMedia** — Media fetcher with radio, videos, music, and more powered by [hyperzteam555](https://hyperzteam555.github.io/hyperzmedia)
 - **HyperZAI** — Free AI service that is unlimited! Powered by [hyperzteam555](visitonthehyperzhubsitemadebyhyperzteam555/hyperzai.wtf)
 - **Apps** - Unblocked Apps
 
 Switch between them instantly using the top navigation bar — no reloading, no new tabs.
 
+## What is HyperZOS X
+
+HyperZOS X is a single page desktop-like interface made in Beta for now.
+
+- **Linux Subsystem** - Linux terminal with file system thats installable.
+- **Firefox** - Firefox WASM port powered by [hyperzteam456](https://github.com/hyperzteam456/hyperzproxy)
+- **App Store** - Install any website into HyperZOS X proxied or not.
+- **HyperZHub** - HyperZHub is completely built into HyperZOS X as an app!
+- **Themes** - MacOS, Windows, and ChromeOS pickable themes!
+- **More not listed here** - There are a lot of more features we did not document here!
 ---
 
 ## Features
