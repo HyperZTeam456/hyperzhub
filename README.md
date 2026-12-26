@@ -78,5 +78,5 @@ Macfreak made a few of the links for HyperZHub
 
 ## Links
 
-[Links](https://docs.google.com/document/d/1ywgzSU_KkXm5OHupTt-8aPHwjhKecHo5HJeflB0yTCs/edit?tab=t.9tmobq6hkd7u)
-[Discord](https://dsc.gg/hyperzteam)
+- [Links](https://docs.google.com/document/d/1ywgzSU_KkXm5OHupTt-8aPHwjhKecHo5HJeflB0yTCs/edit?tab=t.9tmobq6hkd7u)
+- [Discord](https://dsc.gg/hyperzteam)
