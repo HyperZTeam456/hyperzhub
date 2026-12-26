@@ -72,11 +72,11 @@ A: It simply that its basically saying that it looks similar to malware we've se
 
 Built by the HyperZTeam.
 
----
-andrewrodela447 is a huge contributer to the UI, and also helped me port his site Game Stash Official.
+Macfreak made a few of the links for HyperZHub
 
 ---
 
 ## Links
 
 [Links](https://docs.google.com/document/d/1ywgzSU_KkXm5OHupTt-8aPHwjhKecHo5HJeflB0yTCs/edit?tab=t.9tmobq6hkd7u)
+[Discord](https://dsc.gg/hyperzteam)
