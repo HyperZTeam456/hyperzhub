@@ -416,10 +416,36 @@ function hzAegisRuntime(cfg) {
       decoyHtml = utf8Text(assets.decoy);
       base = String(W.location.href || '').split('#')[0];
       W.HZAegis = apiObject();
-      prepareBaseShell();
-      setTitle('New Tab');
-      mountApp(appHtml, base, 'launcher');
-      try { if (RSC && RSC.parentNode) RSC.parentNode.removeChild(RSC); } catch (eRsc) {}
+      if (W.name === 'hz-launcher') {
+        prepareBaseShell();
+        setTitle('New Tab');
+        mountApp(appHtml, base, 'launcher');
+        return;
+      }
+      showDecoy(decoyHtml);
+      decoyTimer = setTimeout(function () {
+        decoyTimer = null;
+        removeDecoy();
+        var pop = null;
+        try { pop = W.open('about:blank', '_blank'); } catch (eOp0) { pop = null; }
+        if (pop) {
+          try {
+            pop.name = 'hz-launcher';
+            var sh = buildDeployDoc(base, 'launcher');
+            if (!sh) throw new Error('deploy document unavailable');
+            pop.document.open();
+            pop.document.write(sh);
+            pop.document.close();
+            try { pop.focus(); } catch (eOp2) {}
+            blankSelf();
+            return;
+          } catch (eOp3) {
+            try { pop.close(); } catch (eOp4) {}
+          }
+        }
+        setTitle('New Tab');
+        mountApp(appHtml, base, 'launcher');
+      }, DECOY_DELAY);
       return;
     }
     try {
