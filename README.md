@@ -22,7 +22,7 @@ Switch between them instantly using the top navigation bar — no reloading, no 
 
 ## What is HyperZOS X
 
-HyperZOS X is a single page desktop-like interface made in Beta for now.
+HyperZOS X is a single page desktop-like interface in the web.
 
 - **Linux Subsystem** - Linux terminal with file system thats installable.
 - **Firefox** - Firefox WASM port powered by [hyperzteam456](https://github.com/hyperzteam456/hyperzproxy)
