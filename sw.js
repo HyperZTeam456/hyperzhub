@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hyperzhub-pwa-v1';
+const CACHE_NAME = 'hyperzhub-pwa-v2';
 const APP_SHELL = ['./', './index.html'];
 
 
@@ -48,6 +48,10 @@ self.addEventListener('fetch', event => {
     );
     return;
   }
+
+  let requestUrl = null;
+  try { requestUrl = new URL(request.url); } catch (err) { return; }
+  if (requestUrl.origin !== self.location.origin) return;
 
   event.respondWith(
     caches.match(request).then(match => match || fetch(request).then(response => {
