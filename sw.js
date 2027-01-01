@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hyperzhub-pwa-v5';
+const CACHE_NAME = 'hyperzhub-pwa-v6';
 const APP_SHELL = ['./', './index.html'];
 
 function cachedShell(request) {

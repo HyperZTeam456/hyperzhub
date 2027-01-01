@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>HyperZHub App</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#c8dde8;overflow:hidden;font-family:system-ui,Segoe UI,sans-serif}
+#app-frame{position:fixed;inset:0;width:100%;height:100%;border:0;background:#000}
+#app-status{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:13px;letter-spacing:.4px;background:#000;color:#aebdca;z-index:2}
+#app-status[hidden]{display:none}
+</style>
+</head>
+<body>
+<div id="app-status">Loading app...</div>
+<script>
+(function () {
+  'use strict';
+  var DB_NAME = 'hyperzhub-imported-apps';
+  var DB_VER = 1;
+  var statusEl = document.getElementById('app-status');
+  var appId = '';
+  try { appId = new URLSearchParams(location.search).get('id') || ''; } catch (e0) {}
+  if (!appId) {
+    try { appId = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e1) {}
+  }
+  window.__coiApp = { id: appId, status: 'loading', isolated: !!window.crossOriginIsolated, sab: typeof SharedArrayBuffer, name: '' };
+
+  function setStatus(text, isError) {
+    statusEl.hidden = !text;
+    statusEl.textContent = text || '';
+    statusEl.style.color = isError ? '#ff7a90' : '#aebdca';
+    window.__coiApp.status = text || 'ready';
+  }
+
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var rq;
+      try { rq = indexedDB.open(DB_NAME, DB_VER); } catch (e) { reject(e); return; }
+      rq.onupgradeneeded = function () {
+        var db = rq.result;
+        if (!db.objectStoreNames.contains('apps')) db.createObjectStore('apps', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('packages')) db.createObjectStore('packages', { keyPath: 'id' });
+      };
+      rq.onsuccess = function () { resolve(rq.result); };
+      rq.onerror = function () { reject(rq.error || new Error('IndexedDB open failed')); };
+    });
+  }
+
+  function getOne(db, store, key) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(store, 'readonly');
+      var rq = tx.objectStore(store).get(key);
+      rq.onsuccess = function () { resolve(rq.result || null); };
+      rq.onerror = function () { reject(rq.error || new Error('IndexedDB read failed')); };
+    });
+  }
+
+  function decodeText(buf) {
+    try { return new TextDecoder('utf-8').decode(buf); } catch (e) { return ''; }
+  }
+
+  function mimeOf(path) {
+    var p = String(path || '').toLowerCase();
+    if (/\.html?$/.test(p)) return 'text/html';
+    if (/\.css$/.test(p)) return 'text/css';
+    if (/\.js$/.test(p)) return 'text/javascript';
+    if (/\.json$/.test(p)) return 'application/json';
+    if (/\.svg$/.test(p)) return 'image/svg+xml';
+    if (/\.png$/.test(p)) return 'image/png';
+    if (/\.jpe?g$/.test(p)) return 'image/jpeg';
+    if (/\.gif$/.test(p)) return 'image/gif';
+    if (/\.webp$/.test(p)) return 'image/webp';
+    if (/\.wasm$/.test(p)) return 'application/wasm';
+    if (/\.woff2?$/.test(p)) return 'font/woff2';
+    if (/\.mp3$/.test(p)) return 'audio/mpeg';
+    if (/\.ogg$/.test(p)) return 'audio/ogg';
+    if (/\.wav$/.test(p)) return 'audio/wav';
+    if (/\.mp4$/.test(p)) return 'video/mp4';
+    return 'application/octet-stream';
+  }
+
+  function normPath(p) {
+    var out = [];
+    String(p || '').replace(/\\/g, '/').split('/').forEach(function (s) {
+      if (!s || s === '.') return;
+      if (s === '..') { out.pop(); return; }
+      out.push(s);
+    });
+    return out.join('/');
+  }
+
+  function dirOf(p) {
+    var s = String(p || '');
+    var i = s.lastIndexOf('/');
+    return i < 0 ? '' : s.slice(0, i);
+  }
+
+  function isExternal(v) {
+    return !v || /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i.test(v);
+  }
+
+  function resolveRef(baseDir, ref) {
+    var clean = String(ref || '').split('#')[0].split('?')[0];
+    if (!clean) return '';
+    if (clean.charAt(0) === '/') return normPath(clean);
+    return normPath((baseDir ? baseDir + '/' : '') + clean);
+  }
+
+  function rewriteCssUrls(css, baseDir, urlMap) {
+    return String(css || '').replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, function (m, q, ref) {
+      if (isExternal(ref)) return m;
+      var p = resolveRef(baseDir, ref);
+      if (urlMap[p]) return 'url("' + urlMap[p] + '")';
+      return m;
+    });
+  }
+
+  function rewriteHtml(html, baseDir, urlMap) {
+    var out = String(html || '');
+    out = out.replace(/\b(src|href|poster|data-src)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi, function (m, attr, q1, q2) {
+      var v = q1 !== undefined ? q1 : q2;
+      if (isExternal(v)) return m;
+      var p = resolveRef(baseDir, v);
+      if (!p || /\.html?$/i.test(p)) return m;
+      if (urlMap[p]) return attr + '="' + urlMap[p] + '"';
+      return m;
+    });
+    out = out.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, function (m, q, ref) {
+      if (isExternal(ref)) return m;
+      var p = resolveRef(baseDir, ref);
+      if (urlMap[p]) return 'url("' + urlMap[p] + '")';
+      return m;
+    });
+    var relUrls = {};
+    Object.keys(urlMap).forEach(function (k) {
+      var prefix = baseDir ? baseDir + '/' : '';
+      if (!baseDir || k.indexOf(prefix) === 0) relUrls[baseDir ? k.slice(prefix.length) : k] = urlMap[k];
+    });
+    var shim = '<scr' + 'ipt>(function(){var MAP=' + JSON.stringify(relUrls) + ';var BASE=' + JSON.stringify(baseDir) + ';function norm(p){var a=[];String(p||"").replace(/\\\\/g,"/").split("/").forEach(function(s){if(!s||s===".")return;if(s===".."){a.pop();return;}a.push(s);});return a.join("/");}function resolve(u){try{u=String(u||"");if(!u||/^(?:[a-z][a-z0-9+.-]*:|\\/\\/|#)/i.test(u))return u;var c=u.split("#")[0].split("?")[0];var p=c.charAt(0)==="/"?norm(c):norm((BASE?BASE+"/":"")+c);return MAP[p]||u;}catch(e){return u;}}var of=window.fetch;if(of){window.fetch=function(input,init){try{if(typeof input==="string"){input=resolve(input);}else if(input&&input.url){var r=resolve(input.url);if(r!==input.url)input=new Request(r,input);}}catch(e){}return of.call(this,input,init);};}var xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){try{arguments[1]=resolve(String(u));}catch(e){}return xo.apply(this,arguments);};})();</scr' + 'ipt>';
+    if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, function (m) { return m + shim; });
+    else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + shim + '</head>'; });
+    else out = shim + out;
+    return out;
+  }
+
+  function buildPlayUrl(app, pkg) {
+    if (!pkg || !Array.isArray(pkg.files) || !pkg.files.length) throw new Error('Imported package is missing');
+    var fileMap = {};
+    pkg.files.forEach(function (f) { fileMap[f.path] = f; });
+    var entry = fileMap[app.entry] || pkg.files.filter(function (f) { return /\.html?$/i.test(f.path); })[0];
+    if (!entry) throw new Error('Entry HTML not found');
+    if (pkg.files.length === 1) return URL.createObjectURL(new Blob([entry.data], { type: 'text/html' }));
+    var urlMap = {};
+    pkg.files.forEach(function (f) {
+      if (!/\.html?$/i.test(f.path) && !/\.css$/i.test(f.path)) urlMap[f.path] = URL.createObjectURL(new Blob([f.data], { type: f.mime || mimeOf(f.path) }));
+    });
+    pkg.files.forEach(function (f) {
+      if (!/\.css$/i.test(f.path)) return;
+      var css = rewriteCssUrls(decodeText(f.data), dirOf(f.path), urlMap);
+      urlMap[f.path] = URL.createObjectURL(new Blob([css], { type: 'text/css' }));
+    });
+    pkg.files.forEach(function (f) {
+      if (!/\.html?$/i.test(f.path)) return;
+      var html = rewriteHtml(decodeText(f.data), dirOf(f.path), urlMap);
+      urlMap[f.path] = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    });
+    if (!urlMap[entry.path]) throw new Error('Could not prepare HTML entry');
+    return urlMap[entry.path];
+  }
+
+  async function boot() {
+    if (typeof indexedDB === 'undefined') throw new Error('IndexedDB is unavailable');
+    var db = await openDb();
+    var app = await getOne(db, 'apps', appId);
+    if (!app) throw new Error('Imported app not found. Open HyperZHub once and launch the app from Imported Apps.');
+    window.__coiApp.name = app.name || '';
+    document.title = app.name || 'HyperZHub App';
+    var pkg = await getOne(db, 'packages', app.packageId);
+    var url = buildPlayUrl(app, pkg);
+    var frame = document.createElement('iframe');
+    frame.id = 'app-frame';
+    frame.title = app.name || 'HyperZHub App';
+    frame.setAttribute('allow', 'accelerometer; autoplay; camera; clipboard-read; clipboard-write; cross-origin-isolated; encrypted-media; fullscreen; gamepad; geolocation; gyroscope; microphone; midi; payment; picture-in-picture; publickey-credentials-get; screen-wake-lock; serial; usb; web-share; webgpu; window-management; xr-spatial-tracking');
+    frame.setAttribute('allowfullscreen', '');
+    frame.src = url;
+    frame.addEventListener('load', function () { setStatus('', false); window.__coiApp.status = 'ready'; });
+    document.body.appendChild(frame);
+    window.__coiApp.frame = frame;
+    window.__coiApp.blobUrl = url;
+  }
+
+  boot().catch(function (err) {
+    window.__coiApp.status = 'error';
+    window.__coiApp.error = String((err && err.message) || err);
+    setStatus('Unable to load app: ' + window.__coiApp.error, true);
+  });
+})();
+</script>
+</body>
+</html>
