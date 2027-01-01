@@ -1,39 +1,13 @@
 /*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
   Cross-Origin-Resource-Policy: cross-origin
   Content-Security-Policy: frame-ancestors *; frame-src * 'self' blob: data: https: http:
   Permissions-Policy: accelerometer=*, autoplay=*, camera=*, clipboard-read=*, clipboard-write=*, display-capture=*, encrypted-media=*, fullscreen=*, gamepad=*, geolocation=*, gyroscope=*, magnetometer=*, microphone=*, midi=*, payment=*, picture-in-picture=*, publickey-credentials-get=*, screen-wake-lock=*, usb=*, web-share=*, xr-spatial-tracking=*
 
-/
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: unsafe-none
-
-/index.html
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: unsafe-none
-
-/loader.html
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: unsafe-none
-
 /sw.js
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Service-Worker-Allowed: /
-
-/play
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
-
-/play.html
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
-
-/coi-app
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
-
-/coi-app.html
-  Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: require-corp
 
 /sab-test
   Cross-Origin-Opener-Policy: same-origin
