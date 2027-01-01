@@ -1,26 +1,10 @@
-const CACHE_NAME = 'hyperzhub-pwa-v2';
+const CACHE_NAME = 'hyperzhub-pwa-v3';
 const APP_SHELL = ['./', './index.html'];
-
-
-function withCrossOriginIsolation(response) {
-  if (!response) return response;
-  const headers = new Headers(response.headers);
-  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
-  headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
-  headers.delete('Content-Length');
-  headers.delete('Content-Encoding');
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers: headers
-  });
-}
 
 function cachedShell(request) {
   return caches.match(request)
     .then(match => match || caches.match('./index.html'))
-    .then(match => match || caches.match('./'))
-    .then(match => withCrossOriginIsolation(match));
+    .then(match => match || caches.match('./'));
 }
 
 self.addEventListener('install', event => {
@@ -43,7 +27,7 @@ self.addEventListener('fetch', event => {
       fetch(request).then(response => {
         const copy = response.clone();
         caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
-        return withCrossOriginIsolation(response);
+        return response;
       }).catch(() => cachedShell(request))
     );
     return;
