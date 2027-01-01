@@ -104,6 +104,9 @@
         add('https://raw.githubusercontent.com/HyperZTeam555/hyperzhubapps/main/' + m[1]);
       }
     } catch (e) {}
+    try {
+      if (new URL(url).hostname.toLowerCase() === 'cdn.jsdelivr.net' && out.length > 1) out.push(out.shift());
+    } catch (e2) {}
     return out;
   }
   function fmtMB(n) { return (n / 1048576).toFixed(1); }
