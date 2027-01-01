@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>HyperZHub Games</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; background: #05090f; color: #dbe7f3; overflow: hidden; font-family: system-ui, "Segoe UI", sans-serif; }
+  #bar { position: fixed; left: 0; right: 0; top: 0; height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 12px; background: #0a111b; border-bottom: 1px solid #1b2a3a; z-index: 20; }
+  #back { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #24405c; background: #101d2d; color: #cfe6ff; text-decoration: none; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  #back:hover { background: #15283d; border-color: #2f5a82; }
+  #gameTitle { font-size: 14px; font-weight: 700; letter-spacing: .2px; color: #f1f7ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #status { margin-left: auto; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #6f8aa6; white-space: nowrap; }
+  #load { position: fixed; top: 44px; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; box-sizing: border-box; background: radial-gradient(circle at 50% 35%, #0d1a29 0%, #05090f 65%); text-align: center; z-index: 10; }
+  #load[hidden] { display: none; }
+  #loadTitle { font-size: 16px; font-weight: 700; color: #eaf4ff; }
+  #loadSub { font-size: 12px; color: #8da4be; max-width: 520px; line-height: 1.5; }
+  #loadBar { width: min(360px, 80vw); height: 4px; border-radius: 4px; background: #132233; overflow: hidden; }
+  #loadFill { width: 0%; height: 100%; background: linear-gradient(90deg, #2ec5ff, #7ce8ff); transition: width .15s linear; }
+  #retry { display: none; height: 34px; padding: 0 16px; border-radius: 8px; border: 1px solid #2f5a82; background: #15283d; color: #e6f3ff; font: inherit; font-size: 13px; cursor: pointer; }
+  #game { position: fixed; top: 44px; left: 0; right: 0; bottom: 0; width: 100%; height: calc(100% - 44px); border: 0; background: #000; z-index: 5; }
+  #game[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <a id="back" href="/?open=games">&#8592; HyperZHub</a>
+  <div id="gameTitle">HyperZHub Games</div>
+  <div id="status">Loading</div>
+</div>
+<div id="load">
+  <div id="loadTitle">Preparing game</div>
+  <div id="loadSub">Starting the HyperZHub isolated game player.</div>
+  <div id="loadBar"><div id="loadFill"></div></div>
+  <button id="retry" type="button">Try again</button>
+</div>
+<iframe id="game" hidden allowfullscreen></iframe>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var rawName = (params.get('name') || 'Game').slice(0, 80);
+  var rawUrl = params.get('url') || '';
+  var titleEl = document.getElementById('gameTitle');
+  var statusEl = document.getElementById('status');
+  var loadEl = document.getElementById('load');
+  var loadTitle = document.getElementById('loadTitle');
+  var loadSub = document.getElementById('loadSub');
+  var loadFill = document.getElementById('loadFill');
+  var retryBtn = document.getElementById('retry');
+  var frame = document.getElementById('game');
+  var blobUrl = '';
+  var currentUrl = '';
+  titleEl.textContent = 'HyperZHub Games \u2014 ' + rawName;
+  document.title = rawName + ' \u2014 HyperZHub Games';
+  window.__hzPlay = { name: rawName, url: rawUrl, status: 'starting', isolated: !!window.crossOriginIsolated, sab: typeof SharedArrayBuffer, progress: 0 };
+
+  function setStatus(text, state) {
+    statusEl.textContent = text || '';
+    window.__hzPlay.status = state || text || '';
+  }
+  function fail(message) {
+    setStatus('Error', 'error');
+    loadEl.hidden = false;
+    frame.hidden = true;
+    loadTitle.textContent = 'Could not load ' + rawName;
+    loadSub.textContent = message;
+    loadFill.style.width = '0%';
+    retryBtn.style.display = 'inline-flex';
+    window.__hzPlay.status = 'error';
+    window.__hzPlay.error = message;
+  }
+  function normalizeUrl(value) {
+    var x;
+    try { x = new URL(value, location.href); } catch (e) { return ''; }
+    var host = x.hostname.toLowerCase();
+    if (x.protocol === 'https:' && (host === 'cdn.jsdelivr.net' || host === 'raw.githubusercontent.com' || host === 'hyperzteam555.github.io')) {
+      if (!/hyperzhubapps/i.test(x.pathname)) return '';
+      return x.href;
+    }
+    if (x.protocol === 'http:' && (host === '127.0.0.1' || host === 'localhost')) return x.href;
+    return '';
+  }
+  function candidatesFor(url) {
+    var out = [];
+    function add(u) {
+      var n = normalizeUrl(u);
+      if (n && out.indexOf(n) === -1) out.push(n);
+    }
+    add(url);
+    try {
+      var x = new URL(url);
+      var host = x.hostname.toLowerCase();
+      var m;
+      if (host === 'cdn.jsdelivr.net' && (m = x.pathname.match(/^\/gh\/([^@]+)@([^/]+)\/(.*)$/))) {
+        add('https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3]);
+        if (/^HyperZTeam555\/hyperzhubapps$/i.test(m[1])) add('https://hyperzteam555.github.io/hyperzhubapps/' + m[3]);
+      } else if (host === 'raw.githubusercontent.com' && (m = x.pathname.match(/^\/([^/]+)\/([^/]+)\/([^/]+)\/(.*)$/))) {
+        add('https://cdn.jsdelivr.net/gh/' + m[1] + '/' + m[2] + '@' + m[3] + '/' + m[4]);
+        if (/^HyperZTeam555\/hyperzhubapps$/i.test(m[1] + '/' + m[2])) add('https://hyperzteam555.github.io/hyperzhubapps/' + m[4]);
+      } else if (host === 'hyperzteam555.github.io' && (m = x.pathname.match(/^\/hyperzhubapps\/(.*)$/))) {
+        add('https://cdn.jsdelivr.net/gh/HyperZTeam555/hyperzhubapps@main/' + m[1]);
+        add('https://raw.githubusercontent.com/HyperZTeam555/hyperzhubapps/main/' + m[1]);
+      }
+    } catch (e) {}
+    return out;
+  }
+  function fmtMB(n) { return (n / 1048576).toFixed(1); }
+  async function download(url) {
+    var res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    var total = Number(res.headers.get('content-length') || 0);
+    var chunks = [];
+    var got = 0;
+    if (res.body && res.body.getReader) {
+      var reader = res.body.getReader();
+      for (;;) {
+        var step = await reader.read();
+        if (step.done) break;
+        chunks.push(step.value);
+        got += step.value.length;
+        if (total && got > total + 65536) total = 0;
+        var pct = total ? Math.min(100, Math.round(got * 100 / total)) : 95;
+        window.__hzPlay.progress = pct;
+        window.__hzPlay.bytes = got;
+        loadFill.style.width = pct + '%';
+        loadSub.textContent = 'Downloading ' + rawName + ' \u2014 ' + fmtMB(got) + (total ? ' / ' + fmtMB(total) : '') + ' MB';
+      }
+    } else {
+      var buf = new Uint8Array(await res.arrayBuffer());
+      chunks.push(buf);
+      got = buf.length;
+    }
+    if (!got) throw new Error('Empty response');
+    return chunks;
+  }
+  function buildBlob(chunks, sourceUrl) {
+    var html = new Blob(chunks, { type: 'text/html;charset=utf-8' });
+    return html.text().then(function (text) {
+      if (!/<base[\s>]/i.test(text)) {
+        var baseTag = '<base href="' + sourceUrl.replace(/"/g, '&quot;') + '">';
+        if (/<head[^>]*>/i.test(text)) text = text.replace(/<head[^>]*>/i, function (m) { return m + baseTag; });
+        else if (/<html[^>]*>/i.test(text)) text = text.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + baseTag + '</head>'; });
+        else text = baseTag + text;
+      }
+      return URL.createObjectURL(new Blob([text], { type: 'text/html;charset=utf-8' }));
+    });
+  }
+  function launch(url) {
+    if (blobUrl) { try { URL.revokeObjectURL(blobUrl); } catch (e) {} }
+    blobUrl = url;
+    window.__hzPlay.blobUrl = url;
+    frame.hidden = false;
+    frame.setAttribute('sandbox', 'allow-downloads allow-forms allow-orientation-lock allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-presentation allow-same-origin allow-scripts');
+    frame.setAttribute('allow', 'accelerometer; autoplay; camera; clipboard-read; clipboard-write; cross-origin-isolated; encrypted-media; fullscreen; gamepad; geolocation; gyroscope; microphone; midi; payment; picture-in-picture; publickey-credentials-get; screen-wake-lock; serial; usb; web-share; webgpu; window-management; xr-spatial-tracking');
+    frame.addEventListener('load', function () {
+      loadEl.hidden = true;
+      setStatus('Running', 'running');
+      window.__hzPlay.status = 'running';
+    }, { once: true });
+    frame.src = url;
+  }
+  async function start() {
+    retryBtn.style.display = 'none';
+    loadEl.hidden = false;
+    frame.hidden = true;
+    loadTitle.textContent = 'Loading ' + rawName;
+    loadSub.textContent = 'Connecting to HyperZHub Games...';
+    loadFill.style.width = '0%';
+    setStatus('Loading', 'loading');
+    window.__hzPlay.status = 'loading';
+    if (!window.crossOriginIsolated || typeof SharedArrayBuffer === 'undefined') {
+      fail('This player needs cross-origin isolation to start the game engine. Open it from HyperZHub Games over HTTPS.');
+      return;
+    }
+    var startUrl = normalizeUrl(rawUrl);
+    if (!startUrl) { fail('The game address is missing or not supported.'); return; }
+    var list = candidatesFor(startUrl);
+    var lastError = null;
+    for (var i = 0; i < list.length; i++) {
+      currentUrl = list[i];
+      try {
+        loadSub.textContent = 'Downloading ' + rawName + '...';
+        var chunks = await download(currentUrl);
+        window.__hzPlay.source = currentUrl;
+        loadTitle.textContent = 'Starting ' + rawName;
+        loadSub.textContent = 'Preparing the engine...';
+        var url = await buildBlob(chunks, currentUrl);
+        launch(url);
+        return;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    fail('The game files could not be downloaded' + (lastError && lastError.message ? ' (' + lastError.message + ')' : '') + '. Check your connection and try again.');
+  }
+  retryBtn.addEventListener('click', function () { start(); });
+  start();
+})();
+</script>
+</body>
+</html>

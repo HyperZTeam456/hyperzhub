@@ -1,10 +1,19 @@
-const CACHE_NAME = 'hyperzhub-pwa-v6';
+const CACHE_NAME = 'hyperzhub-pwa-v7';
 const APP_SHELL = ['./', './index.html'];
 
 function cachedShell(request) {
   return caches.match(request)
     .then(match => match || caches.match('./index.html'))
     .then(match => match || caches.match('./'));
+}
+
+function isShellUrl(raw) {
+  try {
+    const u = new URL(raw, self.location.href);
+    return u.origin === self.location.origin && (u.pathname === '/' || u.pathname === '/index.html');
+  } catch (err) {
+    return false;
+  }
 }
 
 self.addEventListener('install', event => {
@@ -30,8 +39,10 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request).then(response => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
+        if (isShellUrl(request.url) && response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy)).catch(() => {});
+        }
         return response;
       }).catch(() => cachedShell(request))
     );
@@ -41,12 +52,13 @@ self.addEventListener('fetch', event => {
   let requestUrl = null;
   try { requestUrl = new URL(request.url); } catch (err) { return; }
   if (requestUrl.origin !== self.location.origin) return;
+  if (requestUrl.pathname === '/sw.js') return;
 
   event.respondWith(
     caches.match(request).then(match => match || fetch(request).then(response => {
       if (response && response.ok) {
         const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+        caches.open(CACHE_NAME).then(cache => cache.put(request, copy)).catch(() => {});
       }
       return response;
     }).catch(() => match))

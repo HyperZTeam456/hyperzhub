@@ -9,9 +9,13 @@
   Cache-Control: no-store, no-cache, must-revalidate, max-age=0
   Service-Worker-Allowed: /
 
+/play.html
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
 /coi-app.html
   Cross-Origin-Opener-Policy: same-origin
-  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Embedder-Policy: require-corp
   Cross-Origin-Resource-Policy: cross-origin
 
 /sab-test

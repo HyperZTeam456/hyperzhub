@@ -21,11 +21,18 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#c8dde
   var DB_VER = 1;
   var statusEl = document.getElementById('app-status');
   var appId = '';
-  try { appId = new URLSearchParams(location.search).get('id') || ''; } catch (e0) {}
+  var luminId = '';
+  var gameName = '';
+  try {
+    var qs = new URLSearchParams(location.search);
+    appId = qs.get('id') || '';
+    luminId = qs.get('lumin') || '';
+    gameName = qs.get('name') || '';
+  } catch (e0) {}
   if (!appId) {
     try { appId = decodeURIComponent((location.hash || '').replace(/^#/, '')); } catch (e1) {}
   }
-  window.__coiApp = { id: appId, status: 'loading', isolated: !!window.crossOriginIsolated, sab: typeof SharedArrayBuffer, name: '' };
+  window.__coiApp = { id: appId, luminId: luminId, status: 'loading', isolated: !!window.crossOriginIsolated, sab: typeof SharedArrayBuffer, name: gameName };
 
   function setStatus(text, isError) {
     statusEl.hidden = !text;
@@ -170,7 +177,48 @@ html,body{margin:0;padding:0;width:100%;height:100%;background:#000;color:#c8dde
     return urlMap[entry.path];
   }
 
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      if (window.Lumin) { resolve(); return; }
+      var s = document.createElement('script');
+      s.src = src;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error('LuminSDK script failed to load')); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function initLumin() {
+    return new Promise(function (resolve, reject) {
+      try {
+        window.Lumin.init({
+          headless: true,
+          onReady: function () { resolve(); },
+          onError: function (e) { reject(new Error((e && e.message) || 'LuminSDK init failed')); }
+        });
+      } catch (e) {
+        if (e && e.message && e.message.indexOf('shadow') !== -1) resolve();
+        else reject(e);
+      }
+    });
+  }
+
+  async function bootLumin() {
+    setStatus('Loading game...', false);
+    try { if (gameName) document.title = gameName; } catch (eT) {}
+    await loadScript('https://cdn.jsdelivr.net/gh/luminsdk/script@latest/lumin.min.js');
+    await initLumin();
+    var res = await window.Lumin.getGameUrl(luminId);
+    var url = res && res.url ? res.url : (typeof res === 'string' ? res : '');
+    if (!url) throw new Error('LuminSDK did not return a game URL');
+    window.__coiApp.gameUrl = url;
+    setStatus('Starting game...', false);
+    location.replace(url);
+  }
+
   async function boot() {
+    if (luminId) { await bootLumin(); return; }
+    if (!appId) throw new Error('No app specified');
     if (typeof indexedDB === 'undefined') throw new Error('IndexedDB is unavailable');
     var db = await openDb();
     var app = await getOne(db, 'apps', appId);
